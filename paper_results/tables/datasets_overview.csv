@@ -1,0 +1,33 @@
+dataset,group,domain,freq,length,n_train,n_val,n_test,ADF_p,KPSS_p,outside_pct,predictability,signal
+sp500,main,Stock index,Daily,2766,1936,277,553,0.9918,0.01,88.6076,0.0687,True
+kospi,main,Stock index,Daily,2696,1887,270,539,0.9868,0.01,13.7291,0.0079,False
+exchange,main,Exchange rate,Daily,7588,5311,759,1518,0.4067,0.01,60.2108,0.0537,True
+etth1,main,Transformer oil temp.,Hourly,17420,12194,1742,3484,0.0033,0.01,0.0,0.0099,False
+etth2,main,Transformer oil temp.,Hourly,17420,12194,1742,3484,0.0005,0.01,0.1148,0.4461,True
+electricity,main,Electricity load,Hourly,26304,18413,2630,5261,0.0,0.01,0.057,0.0553,True
+syn_stationary,synthetic,Synthetic,-,12000,8400,1200,2400,0.0,0.1,0.0833,0.1825,True
+syn_switch,synthetic,Synthetic,-,12000,8400,1200,2400,0.0,0.1,0.0417,0.3001,True
+syn_switch_drift,synthetic,Synthetic,-,12000,8400,1200,2400,0.7831,0.01,33.3333,0.2937,True
+exchange_c0,extended,Exchange rate,Daily,7588,5311,759,1518,0.4492,0.01,13.6364,0.0085,False
+exchange_c1,extended,Exchange rate,Daily,7588,5311,759,1518,0.225,0.01,12.5823,0.0046,False
+exchange_c2,extended,Exchange rate,Daily,7588,5311,759,1518,0.6048,0.01,0.0,0.0163,False
+exchange_c3,extended,Exchange rate,Daily,7588,5311,759,1518,0.4903,0.01,83.3992,0.0139,False
+exchange_c4,extended,Exchange rate,Daily,7588,5311,759,1518,0.0491,0.01,0.0659,0.0146,False
+exchange_c5,extended,Exchange rate,Daily,7588,5311,759,1518,0.2365,0.01,1.7128,0.0064,False
+exchange_c6,extended,Exchange rate,Daily,7588,5311,759,1518,0.4166,0.01,35.5731,0.0062,False
+electricity_c29,extended,Electricity load,Hourly,15000,10500,1500,3000,0.0,0.0806,0.1,0.1563,True
+electricity_c68,extended,Electricity load,Hourly,15000,10500,1500,3000,0.0,0.01,0.0,0.2209,True
+electricity_c76,extended,Electricity load,Hourly,15000,10500,1500,3000,0.0,0.01,0.2,0.1809,True
+electricity_c101,extended,Electricity load,Hourly,15000,10500,1500,3000,0.0,0.01,0.0,0.2039,True
+electricity_c214,extended,Electricity load,Hourly,15000,10500,1500,3000,0.0065,0.01,0.0,0.1696,True
+saugeen_0,extended,Hydrology,Daily,15000,10500,1500,3000,0.0,0.1,0.0,0.1919,True
+sunspot_0,extended,Astronomy,Daily,15000,10500,1500,3000,0.0074,0.01,0.0,0.073,True
+aus_elec_0,extended,Energy demand,Half-hourly,15000,10500,1500,3000,0.0,0.01,0.0667,0.7915,True
+aus_elec_1,extended,Energy demand,Half-hourly,15000,10500,1500,3000,0.0,0.01,2.2,0.647,True
+pedestrian_0,extended,Mobility,Hourly,15000,10500,1500,3000,0.0,0.01,0.0,0.5018,True
+pedestrian_1,extended,Mobility,Hourly,15000,10500,1500,3000,0.0,0.01,0.0,0.4218,True
+kdd_0,extended,Air quality,Hourly,10898,7628,1090,2180,0.0,0.01,0.0,0.0593,True
+kdd_1,extended,Air quality,Hourly,10898,7628,1090,2180,0.0,0.01,0.4587,0.013,False
+fred_md_0,extended,Macroeconomics,Monthly,728,509,73,146,0.9991,0.01,100.0,0.0832,True
+fred_md_1,extended,Macroeconomics,Monthly,728,509,73,146,0.9972,0.01,100.0,0.1067,True
+fred_md_2,extended,Macroeconomics,Monthly,728,509,73,146,0.9987,0.01,100.0,0.1239,True

@@ -1,0 +1,25 @@
+dataset,method,K_selected,RelRMSE_selected,RelRMSE_best_K
+electricity,Proposed,100,0.6849,0.6849
+etth1,Proposed,100,0.9625,0.9625
+etth2,Proposed,100,0.4719,0.4719
+exchange,Proposed,20,1.0093,1.0069
+kospi,Proposed,20,1.0026,0.9991
+sp500,Proposed,20,1.0304,1.0005
+electricity,MWM v4,100,0.798,0.798
+etth1,MWM v4,20,0.9928,0.9928
+etth2,MWM v4,20,0.5265,0.5265
+exchange,MWM v4,20,1.0296,1.022
+kospi,MWM v4,20,0.9973,0.9973
+sp500,MWM v4,100,1.0072,1.0072
+electricity,CycleNet,100,0.7649,0.7649
+etth1,CycleNet,100,0.9758,0.9693
+etth2,CycleNet,20,0.522,0.522
+exchange,CycleNet,20,1.0278,1.0278
+kospi,CycleNet,20,1.0148,1.0148
+sp500,CycleNet,20,1.0296,1.0296
+electricity,TimeMixer,100,0.708,0.708
+etth1,TimeMixer,50,0.9849,0.9849
+etth2,TimeMixer,50,0.4973,0.4973
+exchange,TimeMixer,20,1.0366,1.0366
+kospi,TimeMixer,20,1.0211,1.0211
+sp500,TimeMixer,20,1.0359,1.0359

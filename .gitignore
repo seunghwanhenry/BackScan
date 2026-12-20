@@ -1,0 +1,9 @@
+data/
+results_v4/
+results_v5/
+results_quick_v4/
+results_quick_v5/
+results_pilot_v5/
+.venv*/
+__pycache__/
+.ipynb_checkpoints/

@@ -1,0 +1,3 @@
+# Zero-shot foundation-model baselines (fm_v5.py). Use a separate virtual environment.
+chronos-forecasting==2.3.2
+timesfm==3.0.2

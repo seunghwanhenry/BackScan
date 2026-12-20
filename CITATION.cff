@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite the paper."
+title: "BackScan: Encoding every look-back window in one backward pass for nonstationary time-series forecasting"
+authors:
+  - family-names: Kim
+    given-names: Jeong Won
+    orcid: "https://orcid.org/0000-0002-9746-6223"
+  - family-names: Song
+    given-names: Seunghwan
+    orcid: "https://orcid.org/0000-0002-2497-3785"
+  - family-names: Baek
+    given-names: Jun-Geol
+    orcid: "https://orcid.org/0000-0002-7088-1478"
+license: MIT

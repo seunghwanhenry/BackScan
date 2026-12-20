@@ -1,0 +1,11 @@
+{
+  "python": "3.12.11",
+  "torch": "2.11.0+cu128",
+  "device": "cuda",
+  "gpu": "NVIDIA GeForce RTX 5090",
+  "gpu_mem_gb": 31.8,
+  "cpu": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+  "cpu_threads": 24,
+  "os": "Windows-11-10.0.26300-SP0",
+  "ram_gb": 63.5
+}

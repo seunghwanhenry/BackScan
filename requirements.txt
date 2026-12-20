@@ -1,0 +1,9 @@
+# Experiments (Python 3.12). Install PyTorch for your CUDA version first: https://pytorch.org/get-started/locally/
+torch==2.11.0
+numpy==2.3.3
+pandas==2.3.3
+scipy==1.16.2
+statsmodels==0.15.0
+matplotlib==3.10.6
+yfinance==1.2.0
+psutil==7.1.0

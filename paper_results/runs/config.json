@@ -1,0 +1,60 @@
+{
+  "EPOCHS": 300,
+  "LR": 0.001,
+  "GRAD_CLIP": 1.0,
+  "CHANNELS": 3,
+  "LSTM_HIDDEN": 64,
+  "ATTN_HIDDEN": 16,
+  "SEQ_ATTN_HIDDEN": 3,
+  "KERNEL": 3,
+  "BATCH_SIZE": {
+    "small": 32,
+    "large": 256
+  },
+  "SMALL_MAX_LEN": 5000,
+  "METHOD_LR": {
+    "dlinear": 0.01
+  },
+  "PATIENCE": 30,
+  "ARIMA_PQ": [
+    0,
+    1,
+    2
+  ],
+  "EVAL_MODE": "last",
+  "MAX_SERIES_LEN": 15000,
+  "SYN_LEN": 12000,
+  "TEST_RATIO": 0.2,
+  "VAL_RATIO": 0.1,
+  "V5": {
+    "hidden": 64,
+    "attn_hidden": 16,
+    "n_layers": 2,
+    "n_heads": 4,
+    "d_ff": 128,
+    "dropout": 0.1
+  },
+  "NEW_METHOD_LR": {
+    "cyclenet": 0.01,
+    "timemixer": 0.01
+  },
+  "CYCLE_CANDIDATES": [
+    4,
+    5,
+    7,
+    12,
+    16,
+    24,
+    48,
+    52,
+    168,
+    365
+  ],
+  "TIMEMIXER": {
+    "d_model": 16,
+    "d_ff": 32,
+    "e_layers": 2,
+    "down_layers": 3,
+    "ma_kernel": 25
+  }
+}

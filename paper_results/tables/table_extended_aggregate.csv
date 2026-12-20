@@ -1,0 +1,103 @@
+group,K,method,n_series,geomean_RelRMSE,mean_rank,proposed_sig_better,proposed_sig_worse
+all extended,20,Forward reading,23,0.7912,9.3043,9.0,1.0
+all extended,20,ARIMA,23,0.9069,8.7826,10.0,0.0
+all extended,20,Chronos-Bolt (zero-shot),23,0.771,9.5217,10.0,8.0
+all extended,20,C-LSTM+RevIN,23,0.7953,10.1304,11.0,2.0
+all extended,20,CycleNet,23,0.7937,7.6957,5.0,2.0
+all extended,20,DLinear,23,0.8657,9.3478,10.0,0.0
+all extended,20,MTW (weighted),23,0.7557,6.913,5.0,2.0
+all extended,20,MWM v4,23,0.812,10.0,8.0,1.0
+all extended,20,Naive,23,1.0,10.6957,12.0,0.0
+all extended,20,N-HiTS,23,0.7559,9.2609,8.0,2.0
+all extended,20,NS-Transformer,23,0.7753,9.3478,8.0,2.0
+all extended,20,PatchTST,23,0.7696,9.1304,8.0,2.0
+all extended,20,Proposed,23,0.7484,5.0,,
+all extended,20,w/o A (C-LSTM),23,0.7898,8.0,5.0,0.0
+all extended,20,TimeMixer,23,0.7603,8.1304,7.0,2.0
+all extended,20,TimesFM 2.5 (zero-shot),23,0.6867,4.7391,1.0,8.0
+all extended,100,Forward reading,23,0.7718,7.3913,7.0,1.0
+all extended,100,ARIMA,23,0.9069,8.087,10.0,0.0
+all extended,100,Chronos-Bolt (zero-shot),23,0.771,7.6522,11.0,6.0
+all extended,100,C-LSTM+RevIN,23,0.8024,9.6087,12.0,1.0
+all extended,100,CycleNet,23,0.7632,7.0435,13.0,1.0
+all extended,100,DLinear,23,0.7889,9.0435,15.0,2.0
+all extended,100,MWM v4,23,0.9346,9.4348,11.0,0.0
+all extended,100,Naive,23,1.0,9.6522,11.0,1.0
+all extended,100,N-HiTS,23,0.817,11.0,13.0,2.0
+all extended,100,NS-Transformer,23,0.7689,8.087,10.0,2.0
+all extended,100,PatchTST,23,0.7627,8.3478,9.0,4.0
+all extended,100,Proposed,23,0.7026,5.2174,,
+all extended,100,w/o A (C-LSTM),23,0.7624,7.6522,8.0,0.0
+all extended,100,TimeMixer,23,0.7316,7.5217,10.0,5.0
+all extended,100,TimesFM 2.5 (zero-shot),23,0.6867,4.2609,1.0,4.0
+signal,20,Forward reading,15,0.701,8.7333,5.0,1.0
+signal,20,ARIMA,15,0.8636,10.8667,10.0,0.0
+signal,20,Chronos-Bolt (zero-shot),15,0.6557,7.4667,6.0,8.0
+signal,20,C-LSTM+RevIN,15,0.7077,9.8,7.0,2.0
+signal,20,CycleNet,15,0.7027,7.7333,5.0,2.0
+signal,20,DLinear,15,0.8026,10.1333,9.0,0.0
+signal,20,MTW (weighted),15,0.6619,7.3333,5.0,2.0
+signal,20,MWM v4,15,0.7382,12.0667,8.0,1.0
+signal,20,Naive,15,1.0,13.5333,12.0,0.0
+signal,20,N-HiTS,15,0.6488,7.2667,4.0,2.0
+signal,20,NS-Transformer,15,0.6818,9.2,6.0,2.0
+signal,20,PatchTST,15,0.6721,8.6667,5.0,2.0
+signal,20,Proposed,15,0.6409,5.0667,,
+signal,20,w/o A (C-LSTM),15,0.6957,8.8,5.0,0.0
+signal,20,TimeMixer,15,0.6594,6.7333,4.0,2.0
+signal,20,TimesFM 2.5 (zero-shot),15,0.5637,2.6,0.0,8.0
+signal,100,Forward reading,15,0.6691,7.2,3.0,1.0
+signal,100,ARIMA,15,0.8636,10.0,10.0,0.0
+signal,100,Chronos-Bolt (zero-shot),15,0.6557,5.8667,6.0,6.0
+signal,100,C-LSTM+RevIN,15,0.6983,9.2667,7.0,1.0
+signal,100,CycleNet,15,0.6565,7.0,6.0,1.0
+signal,100,DLinear,15,0.6863,9.2667,8.0,2.0
+signal,100,MWM v4,15,0.9098,11.4667,10.0,0.0
+signal,100,Naive,15,1.0,12.2667,11.0,0.0
+signal,100,N-HiTS,15,0.6934,9.5333,7.0,2.0
+signal,100,NS-Transformer,15,0.6507,7.4,5.0,2.0
+signal,100,PatchTST,15,0.6445,6.8667,4.0,4.0
+signal,100,Proposed,15,0.5908,5.5333,,
+signal,100,w/o A (C-LSTM),15,0.6618,9.2,7.0,0.0
+signal,100,TimeMixer,15,0.6048,5.8667,5.0,5.0
+signal,100,TimesFM 2.5 (zero-shot),15,0.5637,3.2667,0.0,4.0
+weak signal,20,Forward reading,8,0.9926,10.375,4.0,0.0
+weak signal,20,ARIMA,8,0.9941,4.875,0.0,0.0
+weak signal,20,Chronos-Bolt (zero-shot),8,1.0446,13.375,4.0,0.0
+weak signal,20,C-LSTM+RevIN,8,0.9899,10.75,4.0,0.0
+weak signal,20,CycleNet,8,0.9972,7.625,0.0,0.0
+weak signal,20,DLinear,8,0.9977,7.875,1.0,0.0
+weak signal,20,MTW (weighted),8,0.969,6.125,0.0,0.0
+weak signal,20,MWM v4,8,0.9708,6.125,0.0,0.0
+weak signal,20,Naive,8,1.0,5.375,0.0,0.0
+weak signal,20,N-HiTS,8,1.0066,13.0,4.0,0.0
+weak signal,20,NS-Transformer,8,0.9865,9.625,2.0,0.0
+weak signal,20,PatchTST,8,0.9922,10.0,3.0,0.0
+weak signal,20,Proposed,8,1.0012,4.875,,
+weak signal,20,w/o A (C-LSTM),8,1.0021,6.5,0.0,0.0
+weak signal,20,TimeMixer,8,0.9927,10.75,3.0,0.0
+weak signal,20,TimesFM 2.5 (zero-shot),8,0.9944,8.75,1.0,0.0
+weak signal,100,Forward reading,8,1.0085,7.75,4.0,0.0
+weak signal,100,ARIMA,8,0.9941,4.5,0.0,0.0
+weak signal,100,Chronos-Bolt (zero-shot),8,1.0446,11.0,5.0,0.0
+weak signal,100,C-LSTM+RevIN,8,1.0412,10.25,5.0,0.0
+weak signal,100,CycleNet,8,1.0123,7.125,7.0,0.0
+weak signal,100,DLinear,8,1.0246,8.625,7.0,0.0
+weak signal,100,MWM v4,8,0.9829,5.625,1.0,0.0
+weak signal,100,Naive,8,1.0,4.75,0.0,1.0
+weak signal,100,N-HiTS,8,1.1111,13.75,6.0,0.0
+weak signal,100,NS-Transformer,8,1.0514,9.375,5.0,0.0
+weak signal,100,PatchTST,8,1.0458,11.125,5.0,0.0
+weak signal,100,Proposed,8,0.9725,4.625,,
+weak signal,100,w/o A (C-LSTM),8,0.9942,4.75,1.0,0.0
+weak signal,100,TimeMixer,8,1.0452,10.625,5.0,0.0
+weak signal,100,TimesFM 2.5 (zero-shot),8,0.9944,6.125,1.0,0.0
+signal series incl. main (K=20),20,Chronos-Bolt (zero-shot),19,0.6869,5.1579,8.0,9.0
+signal series incl. main (K=20),20,C-LSTM+RevIN,19,0.7332,6.5263,9.0,2.0
+signal series incl. main (K=20),20,CycleNet,19,0.7286,5.1579,6.0,2.0
+signal series incl. main (K=20),20,MTW (weighted),19,0.6909,4.5263,5.0,2.0
+signal series incl. main (K=20),20,MWM v4,19,0.7573,7.3158,9.0,1.0
+signal series incl. main (K=20),20,PatchTST,19,0.702,5.6842,7.0,2.0
+signal series incl. main (K=20),20,Proposed,19,0.6738,3.6316,,
+signal series incl. main (K=20),20,TimeMixer,19,0.6918,4.6316,6.0,2.0
+signal series incl. main (K=20),20,TimesFM 2.5 (zero-shot),19,0.5995,2.3684,0.0,9.0
