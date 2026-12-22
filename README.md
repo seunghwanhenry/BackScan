@@ -2,9 +2,9 @@
 
 Code and result files for the paper
 
-> J.W. Kim, S. Song, J.-G. Baek, *BackScan: Encoding every look-back window in one backward pass for nonstationary time-series forecasting*, manuscript in preparation.
+> J.W. Kim, S. Song, J.-G. Baek, *Last-value anchored instance normalization and single-pass encoding of nested look-back windows for one-step forecasting of nonstationary time series*, manuscript in preparation.
 
-BackScan reads the look-back window backwards, newest observation first, with a prefix-causal encoder, so that one pass yields exact encodings of all nested windows $1, \ldots, K$. Window-exact normalization makes each window-specific forecast independent of observations outside its window, and a stick-breaking hazard gate mixes the window-specific Gaussian forecasts.
+Last-value anchored instance normalization centres each look-back window at its last value instead of its mean (class `AnchorNorm` in `v6_ext.py`, a drop-in replacement for RevIN; it equals RevIN with the `subtract_last` option of the PatchTST code and without affine parameters, and NLinear uses the same centre). BackScan, the model of the paper, applies the anchor window by window: it reads the look-back window backwards, newest observation first, with a prefix-causal encoder, so that one pass yields exact encodings of all nested windows $1, \ldots, K$. Window-exact normalization makes each window-specific forecast independent of observations outside its window, and a stick-breaking hazard gate mixes the window-specific Gaussian forecasts.
 
 ## Contents
 
@@ -13,9 +13,13 @@ BackScan reads the look-back window backwards, newest observation first, with a 
 | `mwm_experiments_v4.ipynb` | Stage 1: data download and the baselines naive, ARIMA, DLinear, PatchTST, PatchTST-L, NS-Transformer, N-HiTS, C-LSTM(+RevIN) with fixed windows, the MTW ensemble and MWM-Att (called `proposed` in this notebook). Writes `results_v4/`. |
 | `mwm_experiments_v5.ipynb` | Stage 2: BackScan, its ablations, CycleNet and TimeMixer; imports the stage-1 runs; analysis cells for all tables and tests of the paper. Writes `results_v5/`. |
 | `run_v5.py` | Runs the stage-2 notebook without Jupyter, optionally split over several processes. |
+| `v6_ext.py`, `run_v6.py`, `launch_v6.ps1` | Stage 3: control experiments (single-window and few-window read-outs, NLinear, input-normalization variants), ten independent synthetic paths with two statistical controls, read-out controls on the extended series, the locality check of Proposition 3, the anchor in five architectures (PatchTST, TimeMixer, N-HiTS, C-LSTM and CycleNet centred at the last value), forward reading with the last-value anchor and a C-LSTM encoder of BackScan's size. Appends to `results_v5/`. |
+| `changepoint_v8.py`, `changepoint_plan.md` | Errors after changes detected in the 29 real series, by the plan fixed before these errors were computed. |
 | `fm_v5.py` | Zero-shot Chronos-Bolt-Base and TimesFM 2.5 baselines; adds their runs to `results_v5/`. |
 | `pilot_v5.py` | Validation-set pilot that fixed the BackScan configuration before the main study. |
 | `make_figs.py` | Figures 1–4 of the paper from the result tables. |
+| `mechanism_v9.py` | Test of the mechanism of Section 3.2 on the saved predictions: does the anchor's gain grow with the offset of the last value from the window mean? (plan: `v9_plan.md`, `v9_plan_note.md`) |
+| `extra_numbers.py` | Numbers that no table file holds directly: the five-seed means of Table 3, the extended-series subgroups of Section 5.5, C-LSTM+RevIN (val. *w*) per *K*, the financial-series RelRMSE by *K* of Section 6.1, and the three-version means and Holm counts of the affine control (Table 3, Section 5.1). |
 | `paper_results/` | Per-run metrics (`runs/`) and every table and test file (`tables/`) behind the numbers in the paper. |
 
 Comments and Markdown cells in the notebooks are in Korean; code, variable names and outputs are in English.
@@ -54,7 +58,8 @@ All series are public and are downloaded by the notebooks into `data/`: S&P 500 
    Runs already recorded are skipped, so an interrupted process can simply be started again.
 3. **Zero-shot baselines.** `python fm_v5.py` in the `.venv_fm` environment.
 4. **Analysis.** `MWM_PHASES=efficiency,attention MWM_ANALYSIS=1 python run_v5.py` writes all tables and tests to `results_v5/tables/`.
-5. **Figures.** `python make_figs.py . figures 1234`.
+5. **Stage 3.** `MWM_PHASES6=e1,e2,e3,e5 MWM_N_WORKERS=6 MWM_WORKER=k python run_v6.py` (k = 0..5), then `MWM_PHASES6=locality,analysis python run_v6.py`; `launch_v6.ps1` does both on Windows. The anchor controls follow with `MWM_PHASES6=e3,e6,e8` on the same workers and `MWM_PHASES6=analysis7,analysis8` once they finish; `python changepoint_v8.py` then writes the change-point tables. The control that separates the centre from RevIN's affine parameters runs with `MWM_PHASES6=e9` and `MWM_PHASES6=analysis9`; `python mechanism_v9.py` writes the mechanism test. The tables `v6_*.csv` to `v9_*.csv`, `locality.csv` and `truncation.csv` are written to `results_v5/tables/`.
+6. **Figures.** `python make_figs.py . figures 1234`. `FIG_EXT=pdf` writes vector files. `python extra_numbers.py paper_results` recomputes the remaining numbers.
 
 On Windows, set the variables with `set NAME=value` (cmd) or `$env:NAME="value"` (PowerShell). The stage-2 phases took about 7 h with four worker processes on one NVIDIA RTX 5090 (PyTorch 2.11, CUDA 12.8).
 
@@ -70,6 +75,12 @@ On Windows, set the variables with `set NAME=value` (cmd) or `$env:NAME="value"`
 | `clstm_valsel` | C-LSTM+RevIN (val. *w*), chosen among the fixed-window runs `cw2` … `cw100` |
 | `mtw`, `mtw_noweight` | MTW ensemble, weighted / unweighted |
 | `chronos_bolt`, `timesfm25` | Chronos-Bolt-Base, TimesFM 2.5 (zero-shot) |
+| `nlinear`, `bs1w{w}`, `bs_sub4` | NLinear; BackScan with one window of size *w*; softmax over four nested windows |
+| `n_anchor`, `n_anchstd`, `n_global3` (`_last`) | Input controls: anchor only, anchor + prefix scale, whole-window statistics (with the longest window as read-out) |
+| `abl_noH_ck` | Softmax gate at *K* = 100 with saved checkpoints, for the locality check |
+| `lagsel`, `msar` | Lag selection and two-regime Markov-switching regression on the synthetic paths `syn_switch*_p{seed}` |
+| `patchtst_anc`, `timemixer_anc`, `nhits_anc`, `clstm_anc`, `cyclenet_anc` | PatchTST, TimeMixer, N-HiTS, C-LSTM (*w* = *K*) and CycleNet with the last-value anchor in place of their mean centring |
+| `abl_fwd_anc`, `proposed_clstm_big` | Forward reading with the last-value anchor; C-LSTM encoder with hidden size 132 (75 k parameters) |
 
 The saved predictions behind the bootstrap tests (about 1.3 GB) are not included here and are available from the authors.
 

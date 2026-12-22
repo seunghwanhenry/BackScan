@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the paper."
-title: "BackScan: Encoding every look-back window in one backward pass for nonstationary time-series forecasting"
+title: "Last-value anchored instance normalization and single-pass encoding of nested look-back windows for one-step forecasting of nonstationary time series"
 authors:
   - family-names: Kim
     given-names: Jeong Won

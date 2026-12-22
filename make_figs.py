@@ -13,6 +13,8 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 PAPER = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(".")
 OUT = Path(sys.argv[2]) if len(sys.argv) > 2 else PAPER / "figures_ms"
+import os as _os
+EXT = _os.environ.get("FIG_EXT", "png")  # "pdf" writes vector files for submission
 OUT.mkdir(parents=True, exist_ok=True)
 TAB = PAPER / "results_v5" / "tables"
 
@@ -105,14 +107,23 @@ def fig1():
             color=GREY)
     ey, eh = 0.24, 0.13
     box(ax, x0, ey, n * cw, eh, "", fc="#FCEBDD", ec=FOCAL, lw=1.0)
-    ax.text(x0 + n * cw + 0.012, ey + eh / 2, "prefix-\ncausal\nencoder", ha="left", va="center", fontsize=7,
+    ax.text(x0 + n * cw + 0.012, ey + eh / 2, "causal\nattention\nencoder", ha="left", va="center", fontsize=7,
             color=FOCAL)
+    ax.add_patch(Rectangle((x0 + 0.01, y0), cw - 0.02, 0.07, fill=False, ec=FOCAL, lw=1.2, zorder=4))
+    cy = ey + eh * 0.36
+    for i in range(n):                                      # position i attends to positions 1..i (newer values)
+        cxi = x0 + i * cw + cw / 2
+        for j in range(i):
+            cxj = x0 + j * cw + cw / 2
+            hgt = 0.012 + 0.0115 * (i - j)
+            t_ = np.linspace(0, 1, 30)
+            xs = (1 - t_) * cxj + t_ * cxi
+            ys = cy + 0.022 + 4 * hgt * t_ * (1 - t_)
+            ax.plot(xs, ys, color=FOCAL, lw=0.45, alpha=0.75)
     for i in range(n):
         cx = x0 + i * cw + cw / 2
         arrow(ax, (cx, y0 + 0.075), (cx, ey - 0.005), lw=0.6)
-        if i > 0:
-            arrow(ax, (cx - cw + 0.03, ey + eh / 2), (cx - 0.03, ey + eh / 2), lw=0.6, color=FOCAL)
-        ax.add_patch(plt.Circle((cx, ey + eh / 2), 0.022, fc="white", ec=FOCAL, lw=0.8))
+        ax.add_patch(plt.Circle((cx, cy), 0.022, fc="white", ec=FOCAL, lw=0.8, zorder=3))
     # window encodings -> predictive densities
     dy = 0.48
     gx = np.linspace(-3, 3, 60)
@@ -135,12 +146,12 @@ def fig1():
         cx = x0 + i * cw + cw / 2
         ax.add_patch(Rectangle((cx - 0.025, gy), 0.05, 0.16 * a[i] / a.max(), fc="#4D4D4D", ec="none"))
     ax.plot([x0, x0 + n * cw], [gy, gy], color="#BBBBBB", lw=0.5)
-    ax.text(x0 + n * cw + 0.012, gy + 0.06, "run-length\nweights $a_w$", ha="left", va="center", fontsize=7)
+    ax.text(x0 + n * cw + 0.012, gy + 0.06, "hazard-gate\nweights $a_w$", ha="left", va="center", fontsize=7)
     # mixture
     arrow(ax, (x0 + n * cw / 2, gy + 0.175), (x0 + n * cw / 2, 0.93))
     ax.text(x0 + n * cw / 2 + 0.02, 0.955, r"mixture $\rightarrow\ \hat{x}_t$", ha="left", va="center",
             fontsize=8)
-    fig.savefig(OUT / "fig1_concept.png")
+    fig.savefig(OUT / f"fig1_concept.{EXT}")
     plt.close(fig)
 
 
@@ -153,15 +164,25 @@ def fig2():
     ef = ef[ef.K == 100].set_index("method").n_params
     G = m.groupby("K").apply(lambda d: pd.Series({c: gm(d[c]) for c in m.columns if c not in ("K", "dataset")}))
     print(G.round(4).T.to_string())
-    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.8), gridspec_kw=dict(wspace=0.62))
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.2, 2.8), gridspec_kw=dict(wspace=0.78))
     Ks = [20, 50, 100]
     show = [("PatchTST", "PatchTST"), ("TimeMixer", "TimeMixer"), ("CycleNet", "CycleNet"),
-            ("N-HiTS", "N-HiTS"), ("MWM v4", "MWM-Att")]
+            ("N-HiTS", "N-HiTS"), ("MWM v4", "MWM-Att"), ("C-LSTM+RevIN (val. w)", "C-LSTM+RevIN (val. w)")]
+    BASE.setdefault("C-LSTM+RevIN (val. w)", "#8c564b")
+    BASE.setdefault("C-LSTM (val. w)", "#8c564b")
     ends = []
     for col, lab in show:
         y = G.loc[Ks, col].values
         a1.plot(Ks, y, "-", marker="o", ms=3.5, lw=1.0, color=BASE[lab], label=lab)
         ends.append((y[-1], lab, BASE[lab]))
+    v7p = TAB / "v7_main.csv"
+    anc = None
+    if v7p.exists():
+        v7 = pd.read_csv(v7p)
+        anc = v7[v7.method == "patchtst_anc"].set_index("K").gm
+        print("PatchTST + anchor (v7_main):", anc.round(4).to_dict())
+        a1.plot(Ks, anc.loc[Ks].values, "--", marker="^", ms=3.5, lw=1.1, color=BASE["PatchTST"])
+        ends.append((anc.loc[100], "PatchTST + anchor", BASE["PatchTST"]))
     y = G.loc[Ks, "Proposed"].values
     a1.plot(Ks, y, "-", marker="o", ms=4.5, lw=2.0, color=FOCAL, zorder=5)
     ends.append((y[-1], "BackScan", FOCAL))
@@ -174,10 +195,12 @@ def fig2():
     ends.sort()
     ypos, last = [], -1
     for v, lab, c in ends:
-        yy = max(v, last + 0.0078)
+        yy = max(v, last + 0.0092)
         ypos.append((yy, v, lab, c))
         last = yy
     for yy, v, lab, c in ypos:
+        if lab.startswith("C-LSTM+RevIN"):
+            lab = "C-LSTM+RevIN\n(val. w)"
         a1.annotate(lab, xy=(100, v), xytext=(106, yy), fontsize=6.8, color=c, va="center",
                     arrowprops=dict(arrowstyle="-", lw=0.4, color=c, shrinkA=0, shrinkB=1)
                     if abs(yy - v) > 0.002 else None)
@@ -185,7 +208,7 @@ def fig2():
     a1.set_xlim(14, 104)
     a1.set_xlabel("Window bound $K$")
     a1.set_ylabel("Geometric-mean RelRMSE")
-    a1.set_title("a   BackScan gains from a larger $K$", fontweight="bold")
+    a1.set_title("a   Error against the window bound", fontweight="bold")
 
     # (b) accuracy vs parameters at K = 100
     pts = [("DLinear", "DLinear"), ("PatchTST", "PatchTST"), ("PatchTST-L", "PatchTST-L"),
@@ -198,26 +221,35 @@ def fig2():
     for col, p in fm.items():
         a2.scatter(p, G.loc[100, col], s=22, marker="s", color=GREY, zorder=3)
     off = {"DLinear": (6, 0), "PatchTST": (-6, -4), "PatchTST-L": (6, -5), "NS-Transformer": (6, 3),
-           "N-HiTS": (6, 0), "CycleNet": (0, -9), "TimeMixer": (-5, 6), "MWM-Att": (-6, -1)}
-    ha = {"PatchTST": "right", "TimeMixer": "right", "MWM-Att": "right", "CycleNet": "center"}
+           "N-HiTS": (6, 0), "CycleNet": (0, -9), "TimeMixer": (-5, 6), "MWM-Att": (0, -9)}
+    ha = {"PatchTST": "right", "TimeMixer": "right", "CycleNet": "center", "MWM-Att": "center"}
     for col, lab in pts:
         a2.annotate(lab, (ef[col], G.loc[100, col]), xytext=off[lab], textcoords="offset points",
                     fontsize=6.8, color=BASE.get(lab, GREY), ha=ha.get(lab, "left"), va="center")
+    cl = "C-LSTM+RevIN (val. w)"
+    a2.scatter(ef["C-LSTM+RevIN"], G.loc[100, cl], s=18, color=BASE[cl], zorder=3)
+    a2.annotate(cl, (ef["C-LSTM+RevIN"], G.loc[100, cl]), xytext=(6, -3), textcoords="offset points",
+                fontsize=6.8, color=BASE[cl], ha="left", va="center")
     a2.annotate("BackScan", (ef["Proposed"], G.loc[100, "Proposed"]), xytext=(8, 0), textcoords="offset points",
                 fontsize=7.5, color=FOCAL, fontweight="bold", va="center")
     a2.annotate("Chronos-Bolt", (205e6, G.loc[100, "Chronos-Bolt (zero-shot)"]), xytext=(0, 8),
                 textcoords="offset points", fontsize=6.8, color=GREY, ha="center", va="center")
     a2.annotate("TimesFM 2.5", (200e6, G.loc[100, "TimesFM 2.5 (zero-shot)"]), xytext=(0, 8),
                 textcoords="offset points", fontsize=6.8, color=GREY, ha="center", va="center")
+    if anc is not None:
+        n_anc = 16881  # parameter count of PatchTST + anchor at K = 100, printed by the v7 model check
+        a2.scatter(n_anc, anc.loc[100], s=18, marker="^", color=BASE["PatchTST"], zorder=3)
+        a2.annotate("PatchTST + anchor", (n_anc, anc.loc[100]), xytext=(0, 9), textcoords="offset points",
+                    fontsize=6.8, color=BASE["PatchTST"], ha="center", va="center")
     a2.set_xscale("log")
     a2.set_xlim(40, 2e9)
     a2.set_xticks([1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9])
     a2.set_xticklabels(["100", "1k", "10k", "100k", "1M", "10M", "100M", "1B"])
     a2.set_xlabel("Parameters (log scale)")
     a2.set_ylabel("Geometric-mean RelRMSE, $K$ = 100")
-    a2.set_title("b   Foundation-model accuracy at 75 k parameters", fontweight="bold")
+    a2.set_title("b   Accuracy against model size", fontweight="bold")
     a2.margins(y=0.08)
-    fig.savefig(OUT / "fig2_accuracy.png")
+    fig.savefig(OUT / f"fig2_accuracy.{EXT}")
     plt.close(fig)
 
 
@@ -269,7 +301,7 @@ def fig3():
     cb.ax.tick_params(labelsize=7, length=2)
     cb.set_label("RMSE change vs BackScan (%)", fontsize=7)
     cb.outline.set_linewidth(0.4)
-    fig.savefig(OUT / "fig3_ablation.png")
+    fig.savefig(OUT / f"fig3_ablation.{EXT}")
     plt.close(fig)
 
 
@@ -311,26 +343,37 @@ def fig4(K_show=50):
     a1.set_ylim(0, K_show * 1.02)
     a1.set_xlabel("Test step (Switch series)")
     a1.set_ylabel(r"Effective window $\bar{w}$")
-    a1.set_title(f"a   The effective window widens in the seasonal regime (grey); Switch, $K$ = {K_show}, seed 0",
-                 fontweight="bold")
+    a1.set_title(f"a   Example path: Switch, $K$ = {K_show}, seed 0 (grey: seasonal regime)", fontweight="bold")
     a1.legend(loc="lower right", ncol=2, handlelength=1.6)
-    # (b) directional AUC vs K, both switching series (seasonal regime = positive class, larger window = positive)
+    # (b) directional AUC vs K over the independent synthetic paths (seed-averaged per path), else the single path
     a2 = fig.add_subplot(gs[1, 0])
+    mp = TAB / "v6_e3_auc.csv"
+    if mp.exists():
+        M = pd.read_csv(mp)
+        M["kind"] = M.dataset.str.replace(r"_p\d+$", "", regex=True)
+        M = M.groupby(["kind", "K", "method", "dataset"]).auc.mean().reset_index()
     for m in ("proposed_clstm", "proposed"):
         for ds, ls, mk in (("syn_switch", "-", "o"), ("syn_switch_drift", "--", "s")):
-            g = A[(A.dataset == ds) & (A.method == m)].groupby("K").auc_eff_window_regime
-            mu, sd = g.mean(), g.std()
-            a2.errorbar(mu.index + (0 if ds == "syn_switch" else 2), mu.values, yerr=sd.values, color=cols[m], ls=ls,
-                        marker=mk, ms=3.5, mfc=cols[m] if ds == "syn_switch" else "white", lw=1.3 if m == "proposed" else 1.0,
-                        capsize=2)
+            if mp.exists():
+                g = M[(M.kind == ds) & (M.method == m)].groupby("K").auc
+            else:
+                g = A[(A.dataset == ds) & (A.method == m)].groupby("K").auc_eff_window_regime
+            mu = g.mean()
+            dx = (0 if ds == "syn_switch" else 3) + (0 if m == "proposed" else -1.5)
+            if mp.exists():
+                pts = M[(M.kind == ds) & (M.method == m)]
+                jit = np.random.default_rng(0).uniform(-0.6, 0.6, len(pts))
+                a2.scatter(pts.K.values + dx + jit, pts.auc.values, s=5, color=cols[m], alpha=0.35, lw=0,
+                           marker=mk, zorder=2)
+            a2.plot(mu.index + dx, mu.values, color=cols[m], ls=ls, marker=mk, ms=3.8,
+                    mfc=cols[m] if ds == "syn_switch" else "white", lw=1.3 if m == "proposed" else 1.0, zorder=3)
     a2.axhline(0.5, color=GREY, lw=0.8, ls=":")
     a2.set_xticks([20, 50, 100])
     a2.set_xlim(12, 110)
     a2.set_ylim(-0.03, 1.03)
     a2.set_xlabel("Window bound $K$")
     a2.set_ylabel(r"AUC of $\bar{w}$ (seasonal vs short-memory)")
-    a2.set_title("b   The shift reverses at $K$ = 100", fontweight="bold")
-    a2.text(108, 0.52, "chance", fontsize=6.8, color=GREY, ha="right", va="bottom")
+    a2.set_title("b   AUC on ten paths", fontweight="bold")
     # (c) effective window on the real series, K = 100
     a3 = fig.add_subplot(gs[1, 1])
     r = A[(A.method == "proposed") & (A.K == 100) & A.dataset.isin(MAIN)].groupby("dataset").eff_window_mean
@@ -343,10 +386,10 @@ def fig4(K_show=50):
     a3.set_yticklabels([DSL[d] for d in order])
     a3.set_xlim(0, 100)
     a3.set_xlabel(r"Mean effective window $\bar{w}$ ($K$ = 100)")
-    a3.set_title("c   Real series: short for random walks, long for load", fontweight="bold")
+    a3.set_title("c   Main series, $K$ = 100", fontweight="bold")
     for yy, v, e in zip(y, mu[order].values, sd[order].fillna(0).values):
         a3.text(v + e + 2.5, yy, f"{v:.0f}", va="center", fontsize=7)
-    fig.savefig(OUT / "fig4_regime.png")
+    fig.savefig(OUT / f"fig4_regime.{EXT}")
     plt.close(fig)
 
 
