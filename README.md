@@ -17,9 +17,9 @@ Last-value anchored instance normalization centres each look-back window at its 
 | `changepoint_v8.py`, `changepoint_plan.md` | Errors after changes detected in the 29 real series, by the plan fixed before these errors were computed. |
 | `fm_v5.py` | Zero-shot Chronos-Bolt-Base and TimesFM 2.5 baselines; adds their runs to `results_v5/`. |
 | `pilot_v5.py` | Validation-set pilot that fixed the BackScan configuration before the main study. |
-| `make_figs.py` | Figures 1–4 of the paper from the result tables. |
+| `make_figs.py` | Figures 1–2 and B.1–B.3 of the paper from the result tables (option `A` draws Fig. 2, the anchor in five architectures). |
 | `mechanism_v9.py` | Test of the mechanism of Section 3.2 on the saved predictions: does the anchor's gain grow with the offset of the last value from the window mean? (plan: `v9_plan.md`, `v9_plan_note.md`) |
-| `extra_numbers.py` | Numbers that no table file holds directly: the five-seed means of Table 3, the extended-series subgroups of Section 5.5, C-LSTM+RevIN (val. *w*) per *K*, the financial-series RelRMSE by *K* of Section 6.1, and the three-version means and Holm counts of the affine control (Table 3, Section 5.1). |
+| `extra_numbers.py` | Numbers that no table file holds directly: the five-seed means of Table 2, the extended-series subgroups of Section 5.4 and Appendix A.6, C-LSTM+RevIN (val. *w*) per *K*, the financial-series RelRMSE by *K* of Appendix A.6, the three-version means and Holm counts of the affine control (Table 2, Section 5.1), and the per-cell anchor results of Table B.5. |
 | `paper_results/` | Per-run metrics (`runs/`) and every table and test file (`tables/`) behind the numbers in the paper. |
 
 Comments and Markdown cells in the notebooks are in Korean; code, variable names and outputs are in English.
@@ -59,7 +59,7 @@ All series are public and are downloaded by the notebooks into `data/`: S&P 500 
 3. **Zero-shot baselines.** `python fm_v5.py` in the `.venv_fm` environment.
 4. **Analysis.** `MWM_PHASES=efficiency,attention MWM_ANALYSIS=1 python run_v5.py` writes all tables and tests to `results_v5/tables/`.
 5. **Stage 3.** `MWM_PHASES6=e1,e2,e3,e5 MWM_N_WORKERS=6 MWM_WORKER=k python run_v6.py` (k = 0..5), then `MWM_PHASES6=locality,analysis python run_v6.py`; `launch_v6.ps1` does both on Windows. The anchor controls follow with `MWM_PHASES6=e3,e6,e8` on the same workers and `MWM_PHASES6=analysis7,analysis8` once they finish; `python changepoint_v8.py` then writes the change-point tables. The control that separates the centre from RevIN's affine parameters runs with `MWM_PHASES6=e9` and `MWM_PHASES6=analysis9`; `python mechanism_v9.py` writes the mechanism test. The tables `v6_*.csv` to `v9_*.csv`, `locality.csv` and `truncation.csv` are written to `results_v5/tables/`.
-6. **Figures.** `python make_figs.py . figures 1234`. `FIG_EXT=pdf` writes vector files. `python extra_numbers.py paper_results` recomputes the remaining numbers.
+6. **Figures.** `python make_figs.py . figures 1234A` (files 2–4 are Figs. B.1–B.3 of the paper; `A` is Fig. 2). `FIG_EXT=pdf` writes vector files. `python extra_numbers.py paper_results` recomputes the remaining numbers.
 
 On Windows, set the variables with `set NAME=value` (cmd) or `$env:NAME="value"` (PowerShell). The stage-2 phases took about 7 h with four worker processes on one NVIDIA RTX 5090 (PyTorch 2.11, CUDA 12.8).
 

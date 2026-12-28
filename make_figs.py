@@ -182,7 +182,7 @@ def fig2():
         anc = v7[v7.method == "patchtst_anc"].set_index("K").gm
         print("PatchTST + anchor (v7_main):", anc.round(4).to_dict())
         a1.plot(Ks, anc.loc[Ks].values, "--", marker="^", ms=3.5, lw=1.1, color=BASE["PatchTST"])
-        ends.append((anc.loc[100], "PatchTST + anchor", BASE["PatchTST"]))
+        ends.append((anc.loc[100], "Anchored PatchTST", BASE["PatchTST"]))
     y = G.loc[Ks, "Proposed"].values
     a1.plot(Ks, y, "-", marker="o", ms=4.5, lw=2.0, color=FOCAL, zorder=5)
     ends.append((y[-1], "BackScan", FOCAL))
@@ -239,7 +239,7 @@ def fig2():
     if anc is not None:
         n_anc = 16881  # parameter count of PatchTST + anchor at K = 100, printed by the v7 model check
         a2.scatter(n_anc, anc.loc[100], s=18, marker="^", color=BASE["PatchTST"], zorder=3)
-        a2.annotate("PatchTST + anchor", (n_anc, anc.loc[100]), xytext=(0, 9), textcoords="offset points",
+        a2.annotate("Anchored PatchTST", (n_anc, anc.loc[100]), xytext=(0, 9), textcoords="offset points",
                     fontsize=6.8, color=BASE["PatchTST"], ha="center", va="center")
     a2.set_xscale("log")
     a2.set_xlim(40, 2e9)
@@ -393,6 +393,45 @@ def fig4(K_show=50):
     plt.close(fig)
 
 
+# ============================================================ Fig. 2 (draft 12): the last-value anchor in five architectures
+def fig_anchor(out=None, ext=None):
+    """Small multiples: geometric-mean one-step RelRMSE on the six main series against K, window-mean centre
+    (original) vs last-value anchor, five shared seeds; BackScan (ten seeds) as reference."""
+    out, ext = Path(out) if out else OUT, ext or EXT
+    g = pd.read_csv(TAB / "v8_table3_gm_5seeds.csv")
+    g = g[g.group == "main"]
+    Ks = [20, 50, 100]
+    arch = [("patchtst", "PatchTST"), ("timemixer", "TimeMixer"), ("nhits", "N-HiTS"),
+            ("clstm_revin", "C-LSTM ($w = K$)"), ("cyclenet", "CycleNet")]
+    col = {"patchtst": BASE["PatchTST"], "timemixer": BASE["TimeMixer"], "nhits": BASE["N-HiTS"],
+           "clstm_revin": "#8c564b", "cyclenet": BASE["CycleNet"]}
+    bs = g[g.method == "proposed"].set_index("K").gm_allseeds.loc[Ks].values
+    fig, axs = plt.subplots(1, 5, figsize=(8.05, 2.3), sharey=True, gridspec_kw=dict(wspace=0.06))
+    for ax, (pair, name) in zip(axs, arch):
+        d = g[g.pair == pair]
+        o = d[d.which == "orig"].set_index("K").gm_seeds0to4.loc[Ks].values
+        a = d[d.which == "anc"].set_index("K").gm_seeds0to4.loc[Ks].values
+        ax.plot(Ks, bs, ":", color=FOCAL, lw=1.0, marker="D", ms=2.6, zorder=2)
+        ax.plot(Ks, o, "--", color=GREY, lw=1.0, marker="o", ms=4, mfc="white", mew=0.9, zorder=3)
+        ax.plot(Ks, a, "-", color=col[pair], lw=1.6, marker="o", ms=4, zorder=4)
+        ax.text(0.96, 0.04, f"$K$ = 100: \u2212{100 * (1 - a[-1] / o[-1]):.1f}%", transform=ax.transAxes,
+                ha="right", va="bottom", fontsize=7, color=col[pair])
+        ax.set_title(name, fontsize=8)
+        ax.set_xticks(Ks)
+        ax.set_xlim(10, 110)
+    axs[0].set_ylabel("Geometric-mean RelRMSE")
+    fig.supxlabel("Window bound $K$", fontsize=8, y=-0.04)
+    from matplotlib.lines import Line2D
+    h = [Line2D([], [], ls="--", color=GREY, marker="o", mfc="white", ms=4, lw=1.0),
+         Line2D([], [], ls="-", color="#333333", marker="o", ms=4, lw=1.6),
+         Line2D([], [], ls=":", color=FOCAL, marker="D", ms=2.6, lw=1.0)]
+    fig.legend(h, ["Window-mean centre (original)", "Last-value anchor, Eq. (2)", "BackScan"],
+               loc="upper center", ncol=3, bbox_to_anchor=(0.5, 1.10), fontsize=7, handlelength=2.6)
+    axs[0].set_ylim(0.80, 0.975)
+    fig.savefig(out / f"fig2_anchor.{ext}")
+    return fig
+
+
 if __name__ == "__main__":
     which = sys.argv[3] if len(sys.argv) > 3 else "123"
     if "1" in which:
@@ -403,4 +442,6 @@ if __name__ == "__main__":
         fig3()
     if "4" in which:
         fig4()
+    if "A" in which:
+        plt.close(fig_anchor())
     print("saved to", OUT)

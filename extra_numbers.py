@@ -14,6 +14,8 @@ Writes and prints
   extra_v9_triple_gm.csv      geometric means over seeds 0-4 of PatchTST, N-HiTS and C-LSTM with RevIN, with RevIN
                               without affine parameters, and with the last-value anchor (Table 3, rows marked with a
                               dagger; same values as v9_triple_gm_5seeds.csv)
+  extra_anchor_main_cells.csv one-step RelRMSE of the original and anchored versions per main-series cell (seeds 0-4) with
+                              the block-bootstrap verdict (Table B.5; same values as v8_anchor_main_cells.csv)
   extra_v9_holm3_counts.csv   verdicts of the anchored against the original versions of these three architectures with
                               Holm adjustment over the three instead of five architectures (Section 5.1)
 """
@@ -126,4 +128,21 @@ av["verdict3"] = np.where(av.p_holm3 >= 0.05, "n.s.", np.where(av.mean_loss_diff
 hc = av.groupby(["group", "verdict3"]).size().unstack(fill_value=0)
 hc.to_csv(OUT / "extra_v9_holm3_counts.csv")
 print(hc)
+
+
+# draft 12: per-cell anchored vs original on the main series (Table B.5)
+PAIRS = [("patchtst", "patchtst_anc"), ("timemixer", "timemixer_anc"), ("nhits", "nhits_anc"),
+         ("clstm_revin", "clstm_anc"), ("cyclenet", "cyclenet_anc")]
+av8 = pd.read_csv(RES / "tables" / "v8_anchor_vs_original.csv")
+cells = []
+for ds in MAIN:
+    for K in (20, 50, 100):
+        for o, a in PAIRS:
+            ro = h1[(h1.method == o) & (h1.dataset == ds) & (h1.K == K) & h1.seed.isin(range(5))].rel
+            ra = h1[(h1.method == a) & (h1.dataset == ds) & (h1.K == K) & h1.seed.isin(range(5))].rel
+            v = av8[(av8.dataset == ds) & (av8.K == K) & (av8.A == a)].iloc[0]
+            cells.append(dict(dataset=ds, K=K, arch=o, orig=ro.mean(), anc=ra.mean(), verdict=v.verdict, p_holm=v.p_holm))
+cells = pd.DataFrame(cells)
+cells.to_csv(OUT / "extra_anchor_main_cells.csv", index=False)
+print(cells.verdict.value_counts().to_dict())
 
