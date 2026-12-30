@@ -432,6 +432,190 @@ def fig_anchor(out=None, ext=None):
     return fig
 
 
+# ============================================================ Fig. 3 (draft 12): where the anchor's gain comes from
+def fig_contrast(out=None, ext=None):
+    """(a) Per-cell relative MSE change of the affine and centre contrasts; (b) per-series Spearman rho of the
+    per-target test at K = 100."""
+    out, ext = Path(out) if out else OUT, ext or EXT
+    av = pd.read_csv(TAB / "v9_affine_vs_centre.csv")
+    rho = pd.read_csv(TAB / "v9_mechanism_rho.csv")
+    rng = np.random.default_rng(0)
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.0, 2.75), gridspec_kw=dict(width_ratios=[1.0, 1.25], wspace=0.32))
+    archs = [("patchtst", "PatchTST", BASE["PatchTST"]), ("nhits", "N-HiTS", BASE["N-HiTS"]), ("clstm", "C-LSTM", "#8c564b")]
+    for i, (key, name, c) in enumerate(archs):
+        for j, (con, colr, dx) in enumerate((("affine", GREY, -0.19), ("centre", c, 0.19))):
+            d = av[(av.contrast == con) & av.A.str.startswith(key)]
+            y = 100 * d.rel_mse_diff.values
+            sig = (d.verdict != "n.s.").values
+            x = i + dx + rng.uniform(-0.09, 0.09, len(y))
+            a1.scatter(x[~sig], y[~sig], s=9, facecolor="white", edgecolor=colr, linewidth=0.6, zorder=3)
+            a1.scatter(x[sig], y[sig], s=10, color=colr, linewidth=0, zorder=4)
+            a1.plot([i + dx - 0.13, i + dx + 0.13], [np.median(y)] * 2, color="black", lw=1.3, zorder=5)
+    a1.axhline(0, color="#999999", lw=0.6, zorder=1)
+    a1.set_xticks(range(3))
+    a1.set_xticklabels([n for _, n, _ in archs])
+    a1.set_xlim(-0.55, 2.55)
+    a1.set_ylabel("Change in MSE (%)")
+    a1.set_title("a  Drop affine (grey) vs move centre (colour)", loc="left", fontsize=8, fontweight="bold", pad=13)
+    a1.text(0.02, 0.03, "below 0 = more accurate", transform=a1.transAxes, fontsize=7, color=GREY)
+    r = rho[rho.K == 100]
+    order = [("PatchTST", BASE["PatchTST"]), ("TimeMixer", BASE["TimeMixer"]), ("N-HiTS", BASE["N-HiTS"]),
+             ("C-LSTM", "#8c564b"), ("CycleNet", BASE["CycleNet"])]
+    for i, (name, c) in enumerate(order):
+        y = r[r.arch == name].rho.values
+        x = i + rng.uniform(-0.16, 0.16, len(y))
+        a2.scatter(x, y, s=10, color=c, alpha=0.85, linewidth=0, zorder=3)
+        a2.plot([i - 0.25, i + 0.25], [np.median(y)] * 2, color="black", lw=1.3, zorder=4)
+        a2.text(i, 1.02, f"{(y > 0).sum()}/{len(y)}", transform=a2.get_xaxis_transform(), ha="center", va="bottom",
+                fontsize=7, color=c)
+    a2.axhline(0, color="#999999", lw=0.6, zorder=1)
+    a2.set_xticks(range(5))
+    a2.set_xticklabels([n for n, _ in order])
+    a2.set_xlim(-0.6, 4.6)
+    a2.set_ylabel("Spearman $\\rho$, offset vs gain")
+    a2.set_title("b  Per-target test, $K$ = 100", loc="left", fontsize=8, fontweight="bold", pad=13)
+    fig.savefig(out / f"fig3_contrast.{ext}")
+    return fig
+
+
+# ============================================================ Fig. 6 (draft 12): synthetic switches vs detected changes
+def fig_changes(out=None, ext=None, K=100):
+    """(a, b) RelRMSE by steps since a regime switch on the ten synthetic paths; (c) per-series ratio of BackScan
+    to anchored PatchTST 17-50 steps after a detected change in the real series."""
+    out, ext = Path(out) if out else OUT, ext or EXT
+    ps = pd.read_csv(TAB / "v6_e3_postswitch.csv")
+    cb = pd.read_csv(TAB / "v8_cp_bins.csv")
+    fig, axs = plt.subplots(1, 3, figsize=(7.45, 2.7), gridspec_kw=dict(width_ratios=[1, 1, 0.95], wspace=0.45))
+    lines = [("oracle", "Oracle", "black", "--", None), ("msar", "MS regression", GREY, "-", "s"),
+             ("proposed", "BackScan", FOCAL, "-", "o"), ("abl_last", "BackScan, longest window", FOCAL, ":", "o"),
+             ("patchtst_anc", "Anchored PatchTST", BASE["PatchTST"], "-", "^"),
+             ("timemixer_anc", "Anchored TimeMixer", BASE["TimeMixer"], "-", "v")]
+    bins = ["1-16", "17-50", "51-end"]
+    for ax, kind, title in ((axs[0], "syn_switch", "a  Switch"), (axs[1], "syn_switch_drift", "b  Switch-drift")):
+        d = ps[(ps.kind == kind) & (ps.K == K)].set_index("bin").loc[bins]
+        for col, lab, c, ls, mk in lines:
+            ax.plot(range(3), d[col].values, ls=ls, color=c, marker=mk, ms=3.5,
+                    mfc="white" if col == "abl_last" else c, lw=1.1, label=lab)
+        ax.axhline(1, color="#BBBBBB", lw=0.6, ls=":")
+        ax.set_xticks(range(3))
+        ax.set_xticklabels(["1–16", "17–50", "51+"])
+        ax.set_xlabel("Steps since regime switch")
+        ax.set_title(title + f", $K$ = {K}", loc="left", fontsize=8, fontweight="bold")
+    axs[0].set_ylabel("RelRMSE (naive = 1)")
+    axs[1].set_ylim(axs[0].get_ylim())
+    fig.legend(*axs[0].get_legend_handles_labels(), loc="upper center", ncol=3, fontsize=7,
+               bbox_to_anchor=(0.5, 1.17), handlelength=2.2, columnspacing=1.2)
+    ax = axs[2]
+    rng = np.random.default_rng(1)
+    for i, k in enumerate((20, 100)):
+        b = cb[(cb.bin == "17-50") & (cb.K == k) & (cb.n >= 10)]
+        w = b.pivot_table(index="dataset", columns="method", values="rel")[["proposed", "patchtst_anc"]].dropna()
+        ratio = w.proposed / w.patchtst_anc
+        x = i + rng.uniform(-0.15, 0.15, len(ratio))
+        ax.scatter(x, ratio, s=11, color=FOCAL, alpha=0.85, linewidth=0, zorder=3)
+        gmr = float(np.exp(np.log(ratio).mean()))
+        ax.plot([i - 0.25, i + 0.25], [gmr] * 2, color="black", lw=1.3, zorder=4)
+        ax.text(i, 1.02, f"{(ratio < 1).sum()}/{len(ratio)}", transform=ax.get_xaxis_transform(),
+                ha="center", va="bottom", fontsize=7)
+    ax.axhline(1, color="#999999", lw=0.6, zorder=1)
+    ax.set_yscale("log")
+    from matplotlib.ticker import FixedLocator, FixedFormatter, NullLocator
+    tk = [0.75, 1.0, 1.25, 1.5, 2.0]
+    ax.yaxis.set_major_locator(FixedLocator(tk))
+    ax.yaxis.set_major_formatter(FixedFormatter([f"{t:g}" for t in tk]))
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_xticks([0, 1])
+    ax.set_xticklabels(["$K$ = 20", "$K$ = 100"])
+    ax.set_xlim(-0.6, 1.6)
+    ax.set_ylabel("BackScan / anchored PatchTST")
+    ax.set_title("c  Real series, 17–50 steps\n    after a detected change", loc="left", fontsize=8, fontweight="bold", pad=13)
+    fig.savefig(out / f"fig6_changes.{ext}")
+    return fig
+
+
+def fig_work(out=None, ext=None, K=100):
+    """Case study on the two server-workload series (v10_plan.md): (a) the anchor in five architectures,
+    (b, c) RelRMSE by steps since a detected change, (d) BackScan's effective window by the same bins."""
+    out, ext = Path(out) if out else OUT, ext or EXT
+    W = pd.read_csv(TAB / "v10_work_relrmse.csv")
+    W = W[W.horizon == 1].set_index(["dataset", "K", "method"]).RelRMSE
+    A = pd.read_csv(TAB / "v10_work_anchor.csv")
+    A = A[A.contrast == "anchor"]
+    cb = pd.read_csv(TAB / "v10_work_cp_bins.csv")
+    cb = cb[cb.penalty == 3.0]
+    G = pd.read_csv(TAB / "v10_work_gate.csv")
+    SER = {"work_cpu": ("CPU", "#1F5F8B"), "work_mem": ("Memory", "#8C6D1F")}
+    fig, axs = plt.subplots(2, 2, figsize=(7.2, 5.4), gridspec_kw=dict(wspace=0.32, hspace=0.95))
+    # (a) anchored / original per architecture
+    ax = axs[0, 0]
+    arch = [("patchtst", "PatchTST"), ("timemixer", "TimeMixer"), ("nhits", "N-HiTS"), ("clstm_revin", "C-LSTM"),
+            ("cyclenet", "CycleNet")]
+    off = {("work_cpu", 20): -0.24, ("work_cpu", 100): -0.08, ("work_mem", 20): 0.08, ("work_mem", 100): 0.24}
+    for (ds, k), dx in off.items():
+        lab_, col = SER[ds]
+        for i, (o, nm) in enumerate(arch):
+            a = o.replace("_revin", "") + "_anc"
+            r = W[(ds, k, a)] / W[(ds, k, o)]
+            x = A[(A.dataset == ds) & (A.K == k) & (A.A == a)].iloc[0]
+            sig = x.p_holm < 0.05
+            ax.scatter(i + dx, r, s=20, marker="o" if k == 20 else "s", color=col if sig else "white",
+                       edgecolor=col, linewidth=0.9, zorder=3,
+                       label=f"{lab_}, $K$ = {k}" if i == 0 else None)
+    ax.axhline(1, color="#999999", lw=0.6, zorder=1)
+    ax.set_xticks(range(5))
+    ax.set_xticklabels([nm for _, nm in arch], rotation=20, ha="right", rotation_mode="anchor")
+    ax.set_xlim(-0.5, 4.5)
+    ax.set_ylabel("RelRMSE, anchored / original")
+    ax.set_title("a  The anchor in five architectures", loc="left", fontsize=8, fontweight="bold")
+    ax.legend(loc="upper center", fontsize=7, ncol=2, handletextpad=0.2, columnspacing=1.0, borderaxespad=0.0,
+              bbox_to_anchor=(0.5, -0.27), title="filled: significant (Holm over five)", title_fontsize=7)
+    ax.margins(y=0.08)
+    # (b, c) RelRMSE by bin since a detected change
+    lines = [("proposed", "BackScan", FOCAL, "-", "o"), ("abl_last", "BackScan, longest window", FOCAL, ":", "o"),
+             ("patchtst_anc", "Anchored PatchTST", BASE["PatchTST"], "-", "^"),
+             ("timemixer_anc", "Anchored TimeMixer", BASE["TimeMixer"], "-", "v")]
+    bins = ["1-16", "17-50", "51+"]
+    for ax, ds, title in ((axs[0, 1], "work_cpu", "b  CPU workload"), (axs[1, 0], "work_mem", "c  Memory workload")):
+        d = cb[(cb.dataset == ds) & (cb.K == K)]
+        for m, lab_, c, ls, mk in lines:
+            y = d[d.method == m].set_index("bin").loc[bins, "rel"].values
+            ax.plot(range(3), y, ls=ls, color=c, marker=mk, ms=3.5, mfc="white" if m == "abl_last" else c, lw=1.1,
+                    label=lab_)
+        ax.axhline(1, color="#BBBBBB", lw=0.6, ls=":")
+        ax.set_xticks(range(3))
+        ax.set_xticklabels(["1–16", "17–50", "51+"])
+        ax.set_xlim(-0.3, 2.3)
+        ax.set_xlabel("Steps since detected change")
+        ax.set_ylabel("RelRMSE (naive = 1)")
+        ax.set_title(title + f", $K$ = {K}", loc="left", fontsize=8, fontweight="bold")
+        ax.margins(y=0.1)
+    axs[0, 1].legend(loc="upper center", fontsize=7, ncol=2, handlelength=2.0, columnspacing=0.8,
+                     bbox_to_anchor=(0.5, -0.3), borderaxespad=0.0)
+    # (d) effective window by bin
+    ax = axs[1, 1]
+    for j, ds in enumerate(("work_cpu", "work_mem")):
+        lab_, col = SER[ds]
+        g = G[(G.dataset == ds) & (G.K == K)].set_index("bin")
+        for i, b in enumerate(bins):
+            r = g.loc[b]
+            x = i + (j - 0.5) * 0.32
+            ax.add_patch(Rectangle((x - 0.12, r.eff_q25), 0.24, r.eff_q75 - r.eff_q25, facecolor=col, alpha=0.25,
+                                   edgecolor=col, lw=0.8))
+            ax.plot([x - 0.12, x + 0.12], [r.eff_q50] * 2, color=col, lw=1.4)
+            ax.plot([x, x], [r.eff_q5, r.eff_q25], color=col, lw=0.7)
+            ax.plot([x, x], [r.eff_q75, r.eff_q95], color=col, lw=0.7)
+        ax.text(2.45, g.loc["51+", "eff_q50"], lab_, color=col, fontsize=7, va="center", ha="left")
+    ax.set_xticks(range(3))
+    ax.set_xticklabels(["1–16", "17–50", "51+"])
+    ax.set_xlim(-0.5, 2.95)
+    ax.set_ylim(0, K)
+    ax.set_xlabel("Steps since detected change")
+    ax.set_ylabel(r"Effective window $\sum_w w\,a_w$ (steps)")
+    ax.set_title(f"d  BackScan's effective window, $K$ = {K}", loc="left", fontsize=8, fontweight="bold")
+    fig.savefig(out / f"fig7_work.{ext}")
+    return fig
+
+
 if __name__ == "__main__":
     which = sys.argv[3] if len(sys.argv) > 3 else "123"
     if "1" in which:
@@ -444,4 +628,10 @@ if __name__ == "__main__":
         fig4()
     if "A" in which:
         plt.close(fig_anchor())
+    if "C" in which:
+        plt.close(fig_contrast())
+    if "D" in which:
+        plt.close(fig_changes())
+    if "W" in which and (TAB / "v10_work_relrmse.csv").exists():
+        plt.close(fig_work())
     print("saved to", OUT)

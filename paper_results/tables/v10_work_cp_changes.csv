@@ -1,0 +1,9 @@
+penalty,dataset,K,n_changes,n_changes_test,frac_before_first
+3.0,work_cpu,20,81,17,0.0
+3.0,work_cpu,100,81,17,0.0
+3.0,work_mem,20,131,25,0.0
+3.0,work_mem,100,131,25,0.0
+6.0,work_cpu,20,47,7,0.0
+6.0,work_cpu,100,47,7,0.0
+6.0,work_mem,20,87,3,0.0
+6.0,work_mem,100,87,3,0.0

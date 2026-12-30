@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 message: "If you use this code, please cite the paper."
-title: "Last-value anchored instance normalization and single-pass encoding of nested look-back windows for one-step forecasting of nonstationary time series"
+title: "Last-value anchored instance normalization and single-pass multi-window encoding for nonstationary time series"
 authors:
   - family-names: Kim
     given-names: Jeong Won

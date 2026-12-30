@@ -73,6 +73,13 @@ LOADERS = {"chronos_bolt": load_chronos, "timesfm25": load_timesfm}
 
 def dataset_plan():
     plan = [(d, WINDOWS) for d in MAIN_DATASETS + SYN_DATASETS] + [(d, EXT_WINDOWS) for d in EXT_DATASETS]
+    import importlib.util                                    # v10 case study: only when MWM_PRIVATE_DIR is set
+    spec = importlib.util.spec_from_file_location("private_series", Path("private_series.py").resolve())
+    private_series = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(private_series)
+    for name, v in private_series.load_private().items():
+        SERIES[name] = (v[-MAX_SERIES_LEN:] if QUICK else v, None)
+        plan.append((name, EXT_WINDOWS))
     for base in ROLL_DATASETS:
         if base not in SERIES:
             continue

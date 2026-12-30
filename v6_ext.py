@@ -21,6 +21,8 @@ Phases (environment variable MWM_PHASES6, comma-separated, run in this order):
             the K = 100 model on truncated inputs
   analysis  aggregation into tables/v6_*.csv (geometric means, paired block-bootstrap tests with Holm, path-level
             Wilcoxon tests for the synthetic paths, error by time since the last regime change)
+Later phases: e6/analysis7 (v7), e8/analysis8 (v8), e9/analysis9 (v9_plan.md), and e10/analysis10, the case study
+on two private server-workload series (v10_plan.md; run only when MWM_PRIVATE_DIR is set, see private_series.py).
 """
 import statsmodels.api as sm
 
@@ -823,6 +825,219 @@ with torch.no_grad():
         print(f"[v9 check] {_m}: output {tuple(_mod(_x).shape)}, parameters {sum(p.numel() for p in _mod.parameters())}, "
               f"shift equivariance {(_mod(_x + 1) - _mod(_x) - 1).abs().max().item():.1e}")
 PHASE_FN6.update(e9=phase_e9, analysis9=phase_analysis9)
+
+
+# ---------------- v10: case study on two private server-workload series (plan: v10_plan.md) ----------------
+from scipy import stats as _stats  # noqa: E402
+
+
+def _local_module(name):
+    """Import <name>.py from the working folder (the folder with data/ and results_v5/), whatever sys.path holds."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(name, Path(f"{name}.py").resolve())
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+private_series = _local_module("private_series")      # reads the series only when MWM_PRIVATE_DIR is set
+
+WORK_DATASETS = []
+for _name, _v in private_series.load_private().items():
+    SERIES[_name] = (_v[-MAX_SERIES_LEN:] if QUICK else _v, None)
+    DATASET_INFO[_name] = dict(src="private", domain=private_series.WORK[_name], freq="5 min")
+    WORK_DATASETS.append(_name)
+    print(f"{_name:18s} L={len(SERIES[_name][0]):6d}  (private, v10)")
+E10_METHODS = (["naive", "arima", "dlinear", "patchtst", "nst", "nhits", "clstm_revin", "mwm_v4", "cyclenet",
+                "timemixer", "proposed", "proposed_clstm", "abl_fwd", "abl_last", "abl_noH"]
+               + [a for a, _ in ANC_PAIRS] + E9_NEW)
+if os.environ.get("MWM_E10_ONLY"):                      # short check runs only
+    E10_METHODS = [m for m in E10_METHODS if m in os.environ["MWM_E10_ONLY"].split(",")]
+E10_B1 = ["naive", "arima", "dlinear", "patchtst", "nst", "nhits", "cyclenet", "timemixer", "clstm_revin", "mtw",
+          "mwm_v4", "abl_fwd", "proposed_clstm", "chronos_bolt", "timesfm25"]   # the extended-series table
+E10_B2 = [m for pair in ANC_PAIRS for m in pair]
+E10_CP = ["patchtst_anc", "timemixer_anc", "abl_last", "patchtst", "timemixer"]
+E10_GATE_K = max(EXT_WINDOWS)
+
+
+def phase_e10():
+    run_grid(WORK_DATASETS, EXT_WINDOWS, E10_METHODS, EXT_SEEDS, "v10_e10")
+    if os.environ.get("MWM_E10_ONLY"):
+        return
+    for name in WORK_DATASETS:
+        ctx = make_ctx(name, 20)
+        for seed in range(MTW_PLAN["extended"][20] if not QUICK else 1):
+            run_mtw(ctx, seed, "v10_e10")
+
+
+def _verdict(t, adj):
+    return "A better" if adj < ALPHA and t["mean_loss_diff"] < 0 else ("A worse" if adj < ALPHA else "n.s.")
+
+
+def _cp_steps(x, t, pen_mult):
+    """Steps since the latest detected change for test targets t (-1 before the first change), and the changes."""
+    cps = _local_module("changepoint_v8").binseg(np.diff(x), pen_mult * np.log(len(x) - 1)) + 1
+    if not len(cps):
+        return np.full(len(t), -1), cps
+    last = np.searchsorted(cps, t, side="right") - 1
+    return np.where(last >= 0, t - cps[np.maximum(last, 0)] + 1, -1), cps
+
+
+CP_BINS = [(1, 16, "1-16"), (17, 50, "17-50"), (51, 10**9, "51+")]
+
+
+def phase_analysis10():
+    """A-E of v10_plan.md on the workload series. Writes tables/v10_work_*.csv (aggregates only)."""
+    if not WORK_DATASETS:
+        print("[v10] MWM_PRIVATE_DIR not set: nothing to analyse")
+        return
+    R, sel = _valsel(_all_runs())
+    ds_, Ks = WORK_DATASETS, EXT_WINDOWS
+    # RelRMSE of every method (mean and sd over seeds), rank among BackScan and the comparators of B1
+    d = R[R.dataset.isin(ds_) & (R.method != "bs1w_valsel")]
+    g = d.groupby(["dataset", "K", "horizon", "method"]).RelRMSE
+    M = pd.concat([g.mean().rename("RelRMSE"), g.std().rename("sd"), g.size().rename("seeds")], axis=1).reset_index()
+    rk = M[M.method.isin(E10_B1 + ["proposed"])].copy()
+    rk["rank"] = rk.groupby(["dataset", "K", "horizon"]).RelRMSE.rank()
+    M = M.merge(rk[["dataset", "K", "horizon", "method", "rank"]], how="left")
+    M.to_csv(TAB_DIR / "v10_work_relrmse.csv", index=False)
+    # A: anchor against original (Holm over five), affine and centre contrasts (Holm over three each)
+    rows = []
+    fams = {"anchor": ANC_PAIRS, "affine": [(tr[1], tr[0]) for tr in E9_TRIPLES],
+            "centre": [(tr[2], tr[1]) for tr in E9_TRIPLES]}
+    for ds in ds_:
+        for K in Ks:
+            for fam_name, pairs in fams.items():
+                fam = [t for t in (_test(ds, K, a, b, sel) for a, b in pairs) if t]
+                for t, adj in zip(fam, holm([t["p_boot"] for t in fam])):
+                    t.update(contrast=fam_name, p_holm=adj, verdict=_verdict(t, adj))
+                    rows.append(t)
+    A = pd.DataFrame(rows)
+    A.to_csv(TAB_DIR / "v10_work_anchor.csv", index=False)
+    # B: BackScan against the extended-series comparators (B1) and the ten architecture versions (B2)
+    for tag, meths in (("b1", E10_B1), ("b2", E10_B2)):
+        T = _family_tests(ds_, Ks, meths, sel)
+        T.to_csv(TAB_DIR / f"v10_work_{tag}.csv", index=False)
+    # C: errors after detected changes (changepoint_plan.md), primary and secondary tests with penalty 3 ln n
+    bins, chg, tests = [], [], []
+    for pen in (3.0, 6.0):
+        for ds in ds_:
+            x = SERIES[ds][0]
+            for K in Ks:
+                tz = np.load(PRED_DIR / ds / f"K{K}" / "truth.npz")
+                Y, t = tz["Y"][:, 0], tz["target_idx"]
+                assert np.allclose(x[t], Y, equal_nan=True), ds
+                s, cps = _cp_steps(x, t, pen)
+                chg.append(dict(penalty=pen, dataset=ds, K=K, n_changes=len(cps),
+                                n_changes_test=int(((cps >= t.min()) & (cps <= t.max())).sum()),
+                                frac_before_first=float((s < 0).mean())))
+                L = {m: _losses(ds, K, m, sel)[0] for m in ["naive", "proposed"] + E10_CP}
+                e_nv = np.mean(list(L["naive"].values()), 0)
+                for lo, hi, lab in CP_BINS:
+                    mk = (s >= lo) & (s <= hi)
+                    if mk.sum() < 10:
+                        continue
+                    for m in ["proposed"] + E10_CP:
+                        if not L[m]:
+                            continue
+                        e = np.mean(list(L[m].values()), 0)
+                        bins.append(dict(penalty=pen, dataset=ds, K=K, method=m, bin=lab, n=int(mk.sum()),
+                                         seeds=len(L[m]), rel=float(np.sqrt(e[mk].mean() / e_nv[mk].mean()))))
+                    if pen != 3.0 or not L["proposed"]:
+                        continue
+                    fam = []
+                    for m in E10_CP:
+                        common = sorted(set(L["proposed"]) & set(L[m]))
+                        if not common:
+                            continue
+                        LA = np.stack([L["proposed"][q] for q in common])[:, mk]
+                        LB = np.stack([L[m][q] for q in common])[:, mk]
+                        mean, lo_, hi_, p, b = block_bootstrap(LA, LB, 1)
+                        fam.append(dict(dataset=ds, K=K, bin=lab, A="proposed", B=m, seeds=len(common), n=int(mk.sum()),
+                                        mean_loss_diff=mean, ci_lo=lo_, ci_hi=hi_, rel_mse_diff=mean / LB.mean(),
+                                        p_boot=p, block_len=b))
+                    for f_, adj in zip(fam, holm([f_["p_boot"] for f_ in fam])):
+                        f_.update(p_holm_family=adj, verdict=_verdict(f_, adj))
+                        tests.append(f_)
+    pd.DataFrame(bins).to_csv(TAB_DIR / "v10_work_cp_bins.csv", index=False)
+    pd.DataFrame(chg).to_csv(TAB_DIR / "v10_work_cp_changes.csv", index=False)
+    CT = pd.DataFrame(tests)
+    if len(CT):
+        prim = (CT.B == "patchtst_anc") & (CT.bin == "17-50")
+        CT.loc[prim, "p_holm_primary"] = holm(CT.loc[prim, "p_boot"].values)
+    CT.to_csv(TAB_DIR / "v10_work_cp_tests.csv", index=False)
+    # D: mechanism (v9_plan.md part B), descriptive
+    rows = []
+    for ds in ds_:
+        x = SERIES[ds][0]
+        for K in Ks:
+            tz = np.load(PRED_DIR / ds / f"K{K}" / "truth.npz")
+            Y, t = tz["Y"][:, 0], tz["target_idx"]
+            W = np.lib.stride_tricks.sliding_window_view(x, K)[t - K]
+            mu, s2 = W.mean(1), W.var(1) + 1e-12
+            off = np.abs(x[t - 1] - mu) / np.sqrt(s2)
+            for anc, orig in ANC_PAIRS:
+                eo, ea = _losses(ds, K, orig, sel)[0], _losses(ds, K, anc, sel)[0]
+                common = sorted(set(eo) & set(ea))
+                if not common:
+                    continue
+                D = (np.mean([eo[q] for q in common], 0) - np.mean([ea[q] for q in common], 0)) / s2
+                ok = np.isfinite(D) & np.isfinite(off)
+                q = np.quantile(off[ok], [0.2, 0.8])
+                rows.append(dict(dataset=ds, K=K, arch=orig, seeds=len(common), n=int(ok.sum()),
+                                 rho=float(_stats.spearmanr(off[ok], D[ok]).statistic),
+                                 d_top_minus_bottom=float(D[ok][off[ok] >= q[1]].mean() - D[ok][off[ok] <= q[0]].mean()),
+                                 mean_offset=float(off[ok].mean()), mean_D=float(D[ok].mean())))
+    pd.DataFrame(rows).to_csv(TAB_DIR / "v10_work_mechanism.csv", index=False)
+    # E: the gate at the largest K, from the saved checkpoints, by change-point bin (penalty 3 ln n)
+    rows, K = [], E10_GATE_K
+    ws = np.arange(1, K + 1)
+    for ds in ds_:
+        sd = SplitData(SERIES[ds][0], K)
+        te = sd.rows("test")
+        X = sd.X[te].astype(np.float32)
+        tz = np.load(PRED_DIR / ds / f"K{K}" / "truth.npz")
+        A_ = []
+        for seed in range(EXT_SEEDS):
+            ck = CKPT_DIR / ds / f"K{K}" / f"proposed_s{seed}.pt"
+            if not ck.exists():
+                continue
+            model = build_model("proposed", K)
+            model.load_state_dict(torch.load(ck, map_location="cpu"))
+            model.to(DEVICE).eval()
+            _, a, f0 = _forecast_parts(model, X)
+            P = np.load(PRED_DIR / ds / f"K{K}" / f"proposed_s{seed}.npz")["P"][:, 0]
+            gap = np.abs(sd.scaler.inverse(f0.cpu().numpy().astype(np.float64)) - P).max()
+            assert gap < 1e-3 * (np.abs(P).max() + 1), (ds, seed, gap)   # checkpoint reproduces the saved forecast
+            A_.append(a.cpu().numpy())
+        if not A_:
+            continue
+        a = np.mean(A_, 0)
+        cum = np.cumsum(a, 1)
+        vals = {"R10": 1 - cum[:, 9], "R20": 1 - cum[:, 19], "R50": 1 - cum[:, min(49, K - 1)], "eff": a @ ws}
+        s, _ = _cp_steps(SERIES[ds][0], tz["target_idx"], 3.0)
+        for lo, hi, lab in [(-1, -1, "before first")] + CP_BINS + [(-10**9, 10**9, "all")]:
+            mk = (s >= lo) & (s <= hi)
+            if mk.sum() < 10:
+                continue
+            row = dict(dataset=ds, K=K, seeds=len(A_), bin=lab, n=int(mk.sum()))
+            for k_, v in vals.items():
+                qs = np.quantile(v[mk], [0.05, 0.25, 0.5, 0.75, 0.95])
+                row.update({f"{k_}_q{int(100 * p_)}": float(qq) for p_, qq in zip([0.05, 0.25, 0.5, 0.75, 0.95], qs)})
+                row[f"{k_}_mean"] = float(v[mk].mean())
+            rows.append(row)
+    pd.DataFrame(rows).to_csv(TAB_DIR / "v10_work_gate.csv", index=False)
+    # printed summary (aggregates only)
+    print("\n[v10] one-step RelRMSE\n" + M[(M.horizon == 1)].pivot_table(index="method", columns=["dataset", "K"],
+                                                                        values="RelRMSE").round(4).to_string())
+    if len(A):
+        print("\n[v10] A\n" + A.groupby(["dataset", "K", "contrast", "A", "verdict"]).size().unstack(fill_value=0).to_string())
+    if len(CT):
+        print("\n[v10] C tests\n" + CT.round(4).to_string(index=False))
+    print(f"[v10] tables -> {TAB_DIR}/v10_work_*.csv")
+
+
+PHASE_FN6.update(e10=phase_e10, analysis10=phase_analysis10)
 
 if N_WORKERS <= 1:
     repair_results()
