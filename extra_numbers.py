@@ -18,6 +18,9 @@ Writes and prints
                               the block-bootstrap verdict (Table B.5; same values as v8_anchor_main_cells.csv)
   extra_v9_holm3_counts.csv   verdicts of the anchored against the original versions of these three architectures with
                               Holm adjustment over the three instead of five architectures (Section 5.1)
+  extra_ext_all_ranks.csv     geometric mean and mean rank on the extended series of the methods of Table 6, and the mean
+                              rank among these methods together with the five anchored versions and BackScan's longest
+                              window (Table 6, column Rank*)
 """
 import sys
 from pathlib import Path
@@ -146,3 +149,19 @@ cells = pd.DataFrame(cells)
 cells.to_csv(OUT / "extra_anchor_main_cells.csv", index=False)
 print(cells.verdict.value_counts().to_dict())
 
+
+# Table 6: mean rank among all methods, the anchored versions and the longest window included
+T6 = ["naive", "arima", "dlinear", "patchtst", "nst", "nhits", "cyclenet", "timemixer", "clstm_revin", "mtw", "mwm_v4",
+      "abl_fwd", "proposed_clstm", "chronos_bolt", "timesfm25", "proposed"]
+ADD = ["patchtst_anc", "timemixer_anc", "nhits_anc", "clstm_anc", "cyclenet_anc", "abl_last"]
+rk = []
+for K in (20, 100):
+    d = h1[h1.dataset.isin(EXT) & (h1.K == K)].groupby(["dataset", "method"]).rel.mean().unstack()
+    base = d[[m for m in T6 if m in d.columns]]
+    full = d[[m for m in T6 + ADD if m in d.columns]]
+    for m in full.columns:
+        rk.append(dict(K=K, method=m, gm=gm(full[m]), rank_table6=base.rank(axis=1)[m].mean() if m in base else np.nan,
+                       rank_all=full.rank(axis=1)[m].mean(), n_methods_all=full.shape[1]))
+rk = pd.DataFrame(rk)
+rk.to_csv(OUT / "extra_ext_all_ranks.csv", index=False)
+print(rk.pivot_table(index="method", columns="K", values=["gm", "rank_all"]).round(3))

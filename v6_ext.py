@@ -1039,6 +1039,69 @@ def phase_analysis10():
 
 PHASE_FN6.update(e10=phase_e10, analysis10=phase_analysis10)
 
+
+# ---------------- v11: locality with exactly the k newest observations shared (review of draft 16) ----------------
+def phase_locality11():
+    """As phase_locality, with two replacements of the observations older than k: "level" (as before; the replaced
+    part is shifted so that the (k+1)-th newest value is kept, so k+1 values are shared) and "plain" (the older part of
+    another test window as it is, so exactly the k newest values are shared). Reports, per run, the largest change in
+    the weights, means and scales of the windows up to size k, the share of test windows that violate the bound of
+    Proposition 3, and medians over test windows. Writes tables/locality_v11.csv. Forward passes only."""
+    rows = []
+    for name in MAIN_DATASETS:
+        if name not in SERIES:
+            continue
+        sd = SplitData(SERIES[name][0], LOC_K)
+        te = sd.rows("test")
+        X = sd.X[te].astype(np.float32)
+        y = sd.series_raw[sd.target_idx[te]]
+        rm_naive = rmse(y, sd.scaler.inverse(X[:, -1].astype(np.float64)))
+        rng_scale = float(sd.scaler.span)
+        for method in ("proposed", "abl_noH_ck"):
+            for seed in range(V6_SEEDS):
+                ck = CKPT_DIR / name / f"K{LOC_K}" / f"{method}_s{seed}.pt"
+                if not ck.exists():
+                    continue
+                model = build_model(method, LOC_K)
+                model.load_state_dict(torch.load(ck, map_location="cpu"))
+                model.to(DEVICE).eval()
+                with torch.no_grad():
+                    mw, sw, z = model.means(_tensor(X))
+                    a = model.log_weights(z).exp()
+                f0 = (a * mw).sum(-1)
+                rng = np.random.default_rng(1000 + seed)
+                for k in LOC_KS:
+                    alt = X[rng.permutation(len(X))]
+                    cut = LOC_K - k
+                    for kind in ("level", "plain"):
+                        Xp = X.copy()
+                        Xp[:, :cut] = alt[:, :cut] + ((X[:, cut - 1] - alt[:, cut - 1])[:, None] if kind == "level" else 0)
+                        with torch.no_grad():
+                            mw2, sw2, z2 = model.means(_tensor(Xp))
+                            a2 = model.log_weights(z2).exp()
+                        f1 = (a2 * mw2).sum(-1)
+                        R, R2 = 1 - a[:, :k].sum(1), 1 - a2[:, :k].sum(1)
+                        U = torch.maximum(mw[:, k:].max(1).values, mw2[:, k:].max(1).values)
+                        L = torch.minimum(mw[:, k:].min(1).values, mw2[:, k:].min(1).values)
+                        bound = torch.maximum(R, R2) * (U - L)
+                        d = (f0 - f1).abs()
+                        rows.append(dict(
+                            dataset=name, K=LOC_K, method=method, seed=seed, k=k, replacement=kind,
+                            shared_newest=k + 1 if kind == "level" else k,
+                            weight_diff_max=float((a[:, :k] - a2[:, :k]).abs().max()),
+                            mean_diff_max=float((mw[:, :k] - mw2[:, :k]).abs().max()),
+                            scale_diff_max=float((sw[:, :k] - sw2[:, :k]).abs().max()) if sw is not None else np.nan,
+                            R_median=float(R.median()),
+                            delta_median_rel=float(d.median()) * rng_scale / rm_naive,
+                            bound_median_rel=float(bound.median()) * rng_scale / rm_naive,
+                            frac_violation=float((d > bound + 1e-5).float().mean())))
+                print(f"  [locality11] {name} {method} seed {seed} done", flush=True)
+    pd.DataFrame(rows).to_csv(TAB_DIR / "locality_v11.csv", index=False)
+    print(f"[locality11] {len(rows)} rows -> {TAB_DIR / 'locality_v11.csv'}")
+
+
+PHASE_FN6.update(locality11=phase_locality11)
+
 if N_WORKERS <= 1:
     repair_results()
 load_done()
